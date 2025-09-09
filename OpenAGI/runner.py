@@ -13,7 +13,7 @@ import tiktoken
 from .config import Config
 from .planner import SpeculativePlanner
 from .agents import setup_assistants
-from .agents import setup_multi_agent, create_agent
+from .agents import setup_multi_agent, create_agent, setup_langgraph_llm
 from .openagi_utils import load_data, create_prompt
 from .predictor import DistilBERTValueFunction
 from .async_online_utils import OnlineLearningExecutor
@@ -32,9 +32,9 @@ def parse_args():
     parser.add_argument('--k', type=int, default=2,
                       help='number of approximation steps to generate everytime')
     parser.add_argument('--approx_type', type=str, default='direct',
-                      help='cot, direct')
+                      help='cot, direct, langgraph', choices=['cot', 'direct', 'langgraph'])
     parser.add_argument('--target_type', type=str, default='react',
-                      help='react, multi_agent')
+                      help='react, multi_agent, langgraph', choices=['react', 'multi_agent', 'langgraph'])
     parser.add_argument('--model_type', type=str, default="gpt-4.1-mini",
                       help='gpt-4.1-mini, deepseek')
     parser.add_argument('--pred', action='store_true',
@@ -113,14 +113,21 @@ def setup_executor(args, device):
 
 def setup_agents(args):
     """Set up approximation and target agents with proper types."""
-    app_assistant, tar_assistant = setup_assistants(args.model_type)
-    
-    # Set up multi-agent if needed before creating agents
-    if args.target_type == 'multi_agent':
-        tar_assistants = setup_multi_agent(args.model_type, tar_assistant)
+    # Setup for approximation agent
+    if args.approx_type == 'langgraph':
+        app_assistant = setup_langgraph_llm()
     else:
-        tar_assistants = tar_assistant
-    
+        app_assistant, _ = setup_assistants(args.model_type)
+
+    # Setup for target agent
+    if args.target_type == 'langgraph':
+        tar_assistant = setup_langgraph_llm()
+    elif args.target_type == 'multi_agent':
+        _, tar_assistant_base = setup_assistants(args.model_type)
+        tar_assistant = setup_multi_agent(args.model_type, tar_assistant_base)
+    else:
+        _, tar_assistant = setup_assistants(args.model_type)
+
     # Create agents with proper types - loggers will be set by planner
     app_agent = create_agent(
         args.approx_type, 
@@ -132,7 +139,7 @@ def setup_agents(args):
     
     tar_agent = create_agent(
         args.target_type,
-        tar_assistants,  # This will be either single assistant or list for multi-agent
+        tar_assistant,  # This will be a ChatGroq, single assistant or list for multi-agent
         logger=None, 
         encoding=tiktoken.get_encoding("cl100k_base"), 
         config=config
@@ -251,6 +258,7 @@ def main():
     # Set up environment
     os.environ['DEEPSEEK_API_KEY'] = ""
     os.environ['OPENAI_API_KEY'] = ""
+    os.environ['GROQ_API_KEY'] = ""
     encoding = tiktoken.get_encoding("cl100k_base")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     
