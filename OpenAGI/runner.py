@@ -13,7 +13,7 @@ import tiktoken
 from .config import Config
 from .planner import SpeculativePlanner
 from .agents import setup_assistants
-from .agents import setup_multi_agent, create_agent, setup_langgraph_llm
+from .agents import setup_multi_agent, create_agent
 from .openagi_utils import load_data, create_prompt
 from .predictor import DistilBERTValueFunction
 from .async_online_utils import OnlineLearningExecutor
@@ -32,9 +32,9 @@ def parse_args():
     parser.add_argument('--k', type=int, default=2,
                       help='number of approximation steps to generate everytime')
     parser.add_argument('--approx_type', type=str, default='direct',
-                      help='cot, direct, langgraph', choices=['cot', 'direct', 'langgraph'])
+                      help='cot, direct, multi_agent_system', choices=['cot', 'direct', 'multi_agent_system'])
     parser.add_argument('--target_type', type=str, default='react',
-                      help='react, multi_agent, langgraph', choices=['react', 'multi_agent', 'langgraph'])
+                      help='react, multi_agent, multi_agent_system', choices=['react', 'multi_agent', 'multi_agent_system'])
     parser.add_argument('--model_type', type=str, default="gpt-4.1-mini",
                       help='gpt-4.1-mini, deepseek')
     parser.add_argument('--pred', action='store_true',
@@ -114,14 +114,14 @@ def setup_executor(args, device):
 def setup_agents(args):
     """Set up approximation and target agents with proper types."""
     # Setup for approximation agent
-    if args.approx_type == 'langgraph':
-        app_assistant = setup_langgraph_llm()
+    if args.approx_type == 'multi_agent_system':
+        app_assistant = None  # Not needed for MultiAgentSystem
     else:
         app_assistant, _ = setup_assistants(args.model_type)
 
     # Setup for target agent
-    if args.target_type == 'langgraph':
-        tar_assistant = setup_langgraph_llm()
+    if args.target_type == 'multi_agent_system':
+        tar_assistant = None  # Not needed for MultiAgentSystem
     elif args.target_type == 'multi_agent':
         _, tar_assistant_base = setup_assistants(args.model_type)
         tar_assistant = setup_multi_agent(args.model_type, tar_assistant_base)
@@ -139,7 +139,7 @@ def setup_agents(args):
     
     tar_agent = create_agent(
         args.target_type,
-        tar_assistant,  # This will be a ChatGroq, single assistant or list for multi-agent
+        tar_assistant,
         logger=None, 
         encoding=tiktoken.get_encoding("cl100k_base"), 
         config=config

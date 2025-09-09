@@ -50,6 +50,31 @@ model_type = "gpt-4.1-mini" # could be "gpt-4.1-mini" or "deepseek"
 python -m OpenAGI.runner --pred --target_type target_type --approx_type approx_type --offset offset --tau tau --model_type model_type
 ```
 
+### LangGraph Multi-Agent System
+
+This project now includes a multi-agent system built with LangGraph, orchestrated by a supervisor agent. This system can be used as either the approximation or target agent.
+
+**Architecture:**
+- **Supervisor Agent:** Analyzes the user's request and routes it to the most appropriate specialist agent.
+- **Specialist Agents:**
+  - **GeneralAgent:** A general-purpose agent that can use tools (e.g., a calculator) to answer questions.
+  - **CodeWriterAgent:** An expert programmer that writes high-quality Python code.
+
+**Groq Integration:**
+The LangGraph agents use the Groq API for fast inference. To use this feature, you need to set your Groq API key as an environment variable:
+```
+export GROQ_API_KEY=your_groq_key
+```
+
+**How to Run:**
+To use the multi-agent system, you can set `--approx_type` or `--target_type` to `multi_agent_system`.
+
+Example:
+```
+python -m OpenAGI.runner --target_type multi_agent_system
+```
+This will run the multi-agent system as the target agent.
+
 ### TravelPlanner Experiment
 The TravelPlanner mainly adopts the code from [TravelPlanner](https://github.com/OSU-NLP-Group/TravelPlanner) and integrate the dynamic speculative planning code into it.
 

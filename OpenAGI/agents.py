@@ -3,7 +3,7 @@ from typing import List, Union
 from autogen import AssistantAgent
 from .openagi_utils import parse_response
 from langchain_groq import ChatGroq
-from .langgraph_agent import LangGraphAgent
+from .multi_agent_graph import MultiAgentSystem
 import os
 
 class BaseAgent:
@@ -244,17 +244,7 @@ class MultiAgent(BaseAgent):
 
         return parse_response(response)
 
-def setup_langgraph_llm(model_name="llama3-8b-8192", groq_api_key=None):
-    """Create a ChatGroq instance."""
-    if not groq_api_key:
-        groq_api_key = os.environ.get("GROQ_API_KEY")
-    if not groq_api_key:
-        raise ValueError("GROQ_API_KEY is not set in environment variables.")
-
-    return ChatGroq(temperature=0, model_name=model_name, groq_api_key=groq_api_key)
-
-
-def create_agent(agent_type: str, assistant: Union[AssistantAgent, List[AssistantAgent], ChatGroq], logger, encoding=None, config=None) -> BaseAgent:
+def create_agent(agent_type: str, assistant: Union[AssistantAgent, List[AssistantAgent], ChatGroq, None] = None, logger, encoding=None, config=None) -> BaseAgent:
     """Factory function to create appropriate agent type."""
     if agent_type == 'react':
         return ReActAgent(assistant, logger, encoding, config)
@@ -264,10 +254,8 @@ def create_agent(agent_type: str, assistant: Union[AssistantAgent, List[Assistan
         return MultiAgent(assistant, logger, encoding, config)
     elif agent_type == 'cot':
         return CoTAgent(assistant, logger, encoding, config)
-    elif agent_type == 'langgraph':
-        if not isinstance(assistant, ChatGroq):
-            raise ValueError("LangGraphAgent requires a ChatGroq instance")
-        return LangGraphAgent(assistant, logger, encoding, config)
+    elif agent_type == 'multi_agent_system':
+        return MultiAgentSystem(logger, encoding, config)
     else:  # direct
         return BaseAgent(assistant, logger, encoding, config)
 
